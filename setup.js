@@ -23,21 +23,34 @@ const CONFIG_FILE = process.env.CAPTURE_CONFIG
   : path.join(ROOT, 'capture.config.json');
 const DOTENV_FILE = path.join(ROOT, '.env');
 
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-const ask = (q) => new Promise(resolve => rl.question(q, resolve));
-
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
 const get = (flag) => { const i = args.indexOf(flag); return i !== -1 ? args[i + 1] : null; };
 
-async function setupCredentials() {
+function validateBaseUrl(raw) {
+  const url = String(raw || '').trim();
+  if (!/^https?:\/\//.test(url)) throw new Error(`base URL must start with http:// or https:// (got "${url}")`);
+  return url;
+}
+
+function upsertEnvironment(cfg, name, url, desc) {
+  const key = String(name || '').trim();
+  if (!key) throw new Error('a short name is required');
+  const baseUrl = validateBaseUrl(url);
+  if (!cfg.environments || typeof cfg.environments !== 'object') cfg.environments = {};
+  cfg.environments[key] = desc ? { url: baseUrl, description: desc } : { url: baseUrl };
+  return cfg;
+}
+
+async function setupCredentials(dotenvFile = DOTENV_FILE, ask = null) {
+  if (!ask) throw new Error('setupCredentials requires a prompt function');
   console.log('\n=== Capture kit setup ===\n');
 
-  if (fs.existsSync(DOTENV_FILE)) {
+  if (fs.existsSync(dotenvFile)) {
     const overwrite = await ask('.env file already exists. Overwrite? (y/N) ');
     if (overwrite.toLowerCase() !== 'y') {
       console.log('Keeping existing credentials.');
-      return;
+      return false;
     }
   }
 
@@ -47,40 +60,43 @@ async function setupCredentials() {
   // These two names are read by lib/config.js resolveCreds(). Renaming them here without
   // renaming them there produces a .env the kit cannot read, and the only symptom is a
   // "no credentials configured" error that points at setup rather than at the mismatch.
-  fs.writeFileSync(DOTENV_FILE, `CAPTURE_USER=${user}\nCAPTURE_PASS=${pass}\n`);
+  fs.mkdirSync(path.dirname(dotenvFile), { recursive: true });
+  fs.writeFileSync(dotenvFile, `CAPTURE_USER=${user}\nCAPTURE_PASS=${pass}\n`);
   console.log(`\nCredentials saved to .env`);
   console.log('(.env is gitignored. Keep it that way.)\n');
+  return true;
 }
 
-async function addEnvironment() {
+async function addEnvironment(configFile = CONFIG_FILE, ask = null) {
+  if (!ask) throw new Error('addEnvironment requires a prompt function');
   console.log('\n=== Add environment ===\n');
 
-  if (!fs.existsSync(CONFIG_FILE)) {
-    throw new Error(`config file not found: ${CONFIG_FILE}`);
+  if (!fs.existsSync(configFile)) {
+    throw new Error(`config file not found: ${configFile}`);
   }
   // Round-tripping the whole file preserves the "$comment" keys and the rest of the
   // configuration; only the environments block is touched.
-  const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
   if (!cfg.environments || typeof cfg.environments !== 'object') cfg.environments = {};
 
   const name = (await ask('Short name (e.g. dev, staging, prod): ')).trim();
   if (!name) throw new Error('a short name is required');
-  const url = (await ask('Base URL (e.g. https://staging.example.com): ')).trim();
-  if (!/^https?:\/\//.test(url)) throw new Error(`base URL must start with http:// or https:// (got "${url}")`);
+  const url = validateBaseUrl(await ask('Base URL (e.g. https://staging.example.com): '));
   const desc = (await ask('Description (optional): ')).trim();
 
   if (cfg.environments[name]) {
     const overwrite = await ask(`"${name}" already exists (${cfg.environments[name].url}). Overwrite? (y/N) `);
     if (overwrite.toLowerCase() !== 'y') {
       console.log('Left unchanged.');
-      return;
+      return false;
     }
   }
 
-  cfg.environments[name] = desc ? { url, description: desc } : { url };
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2) + '\n');
-  console.log(`\nAdded "${name}" → ${url}`);
+  upsertEnvironment(cfg, name, url, desc);
+  fs.writeFileSync(configFile, JSON.stringify(cfg, null, 2) + '\n');
+  console.log(`\nAdded "${name}" -> ${url}`);
   console.log(`Use with: node run-modules.js --env ${name} --modules login`);
+  return true;
 }
 
 async function testEnvironment(envName) {
@@ -149,22 +165,33 @@ async function testEnvironment(envName) {
 }
 
 async function main() {
-  if (has('--add-env')) {
-    await addEnvironment();
-  } else if (get('--test')) {
-    await testEnvironment(get('--test'));
-  } else {
-    await setupCredentials();
-    const addEnv = await ask('Add an environment? (y/N) ');
-    if (addEnv.toLowerCase() === 'y') {
-      await addEnvironment();
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const ask = (q) => new Promise(resolve => rl.question(q, resolve));
+  try {
+    if (has('--add-env')) {
+      await addEnvironment(CONFIG_FILE, ask);
+    } else if (get('--test')) {
+      await testEnvironment(get('--test'));
+    } else {
+      await setupCredentials(DOTENV_FILE, ask);
+      const addEnv = await ask('Add an environment? (y/N) ');
+      if (addEnv.toLowerCase() === 'y') {
+        await addEnvironment(CONFIG_FILE, ask);
+      }
     }
+  } finally {
+    rl.close();
   }
-  rl.close();
 }
 
-main().catch(err => {
-  console.error(err.message);
-  rl.close();
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  setupCredentials, addEnvironment, testEnvironment, validateBaseUrl,
+  upsertEnvironment, CONFIG_FILE, DOTENV_FILE,
+};

@@ -19,10 +19,11 @@ git clone https://github.com/pinklightultra/smartclient-capture-kit
 cd smartclient-capture-kit
 npm install
 npx playwright install chromium
+npm run test:unit
 npm run smoke
 ```
 
-`npm run smoke` runs `node scripts/smoke-test.js`. The smoke test uses no application, no credentials, and no network. It builds its own page.
+`npm run test:unit` runs `node scripts/unit-test.js` and checks setup, config resolution and saved-session handling without a browser or live application. `npm run smoke` runs `node scripts/smoke-test.js`. The smoke test uses no application, no credentials, and no network. It builds its own page.
 
 Credentials go in `.env`, which is gitignored. Hosts go in `capture.config.json`. `lib/` does not contain a URL.
 
@@ -70,7 +71,8 @@ Output goes to `screenshots/<environment>/<YYYY-MM-DD>/`, plus a `capture-manife
 - [Mark up the figure](docs/annotate.md). `npm run annotate`.
 - [Find a screen before you script it](docs/explore.md). `npm run repl`, the failure watcher, and the synthetic table.
 - [Configuration](docs/configuration.md). `capture.config.json` and the environment variables.
-- [What the smoke test checks](docs/smoke-test.md). The assertions in `scripts/smoke-test.js`. CI runs that script and nothing else.
+- [What the smoke test checks](docs/smoke-test.md). The assertions in `scripts/smoke-test.js`.
+- [Unit tests](docs/unit-test.md). Setup, config merging, credential resolution and saved-session behavior in `scripts/unit-test.js`.
 - [Limits](docs/limits.md). Shell geometry, vocabularies, and where the checks came from.
 
 ## License

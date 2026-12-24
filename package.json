@@ -8,6 +8,7 @@
   },
   "scripts": {
     "smoke": "node scripts/smoke-test.js",
+    "test:unit": "node scripts/unit-test.js",
     "capture": "node run-modules.js",
     "diff": "node diff-runs.js",
     "annotate": "node annotate.js",

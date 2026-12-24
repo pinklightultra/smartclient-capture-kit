@@ -9,10 +9,11 @@ git clone https://github.com/pinklightultra/smartclient-capture-kit
 cd smartclient-capture-kit
 npm install
 npx playwright install chromium
+npm run test:unit
 npm run smoke
 ```
 
-`npm run smoke` runs `node scripts/smoke-test.js`. The smoke test uses no application, no credentials, and no network. It builds its own page. The assertions are listed in [What the smoke test checks](smoke-test.md).
+`npm run test:unit` runs `node scripts/unit-test.js` and checks setup, config and saved-session handling without a browser or live application. `npm run smoke` runs `node scripts/smoke-test.js`. The smoke test uses no application, no credentials, and no network. It builds its own page. The assertions are listed in [Unit tests](unit-test.md) and [What the smoke test checks](smoke-test.md).
 
 Point it at an environment after that. Credentials go in `.env`, which is gitignored. Hosts go in `capture.config.json`. `lib/` does not contain a URL.
 
@@ -24,4 +25,4 @@ node setup.js --test staging  # logs in with the guard forced on and confirms th
 
 The same three calls through npm are `npm run setup`, `npm run setup -- --add-env`, and `npm run setup -- --test staging`.
 
-`setup.js` writes the `environments` block of `capture.config.json`, the file `lib/config.js` reads. The missing-credentials error mentions `.env.example`. That file is not in the repo. `setup.js` is what creates `.env`.
+`setup.js` writes the `environments` block of `capture.config.json`, the file `lib/config.js` reads. `.env.example` shows the two credential variable names. `setup.js` creates `.env`.
