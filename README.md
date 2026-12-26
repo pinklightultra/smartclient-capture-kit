@@ -1,5 +1,28 @@
 # smartclient-capture-kit
 
+## Tool-Agnostic Usage
+
+This capture kit is designed to work with **any capable coding agent** (Claude Code, OpenCode agents, Grok, Cursor, etc.). Prepend the following instructions when asking an agent to extend screenshot automation, redaction rules, or healthcare UI capture workflows.
+
+### Agent Instructions
+
+```
+You are an expert technical writer and documentation auditor. Follow the exact instructions, output format, severity labels, and guardrails defined in GUARDRAILS.md or doc-skills-library.
+
+Core rules:
+- Default to read-only unless the user explicitly confirms a write.
+- Never fabricate sources, credentials, access, availability claims, or ticket details.
+- Label uncertainty clearly: `NOT VERIFIED (NO ACCESS)`, `NO KB SOURCE`, or `NO SIGNAL`.
+- All safety rules (especially PHI/PII redaction) are defined in GUARDRAILS.md.
+```
+
+### How to use with agents
+1. Provide page fixtures or target URLs
+2. Ask the agent to extend redaction rules, add new safeShot helpers, or generate test cases
+3. Require explicit verification of the fail-closed behavior
+
+---
+
 ![Demo of a real safeShot against a fictional roster: the terminal run, the page with fake member data, the redacted capture, and a refusal when the cover cannot be verified.](docs/media/demo.gif)
 
 The GIF is a real run of [scripts/demo-capture.js](scripts/demo-capture.js). [fixtures/demo-member-roster.html](fixtures/demo-member-roster.html) is made-up member data. [fixtures/demo-cover-unverifiable.html](fixtures/demo-cover-unverifiable.html) forces the cover to opacity 0, and the kit refuses to save. Regenerate it with `scripts/record-demo.sh` (asciinema, agg, and ffmpeg).
